@@ -38,6 +38,7 @@
   "scripts": {
     "build": "tsc",
     "prepublishOnly": "yarn build",
+    "dev": "tsc && node dist/cli/main.js",
     "start": "node dist/cli/main.js serve",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

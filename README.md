@@ -22,6 +22,7 @@ GET https://spark.lucko.me/abcdef?raw=1
 npx @lucko/spark2json <code>
 npx @lucko/spark2json --file <.sparkprofile/.sparkheap/.sparkhealth path>
 npx @lucko/spark2json <code> --metadata-only
+npx @lucko/spark2json <code> --pretty
 ```
 
 With Docker:
