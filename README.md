@@ -23,7 +23,8 @@ spark's [raw data](https://spark.lucko.me/docs/misc/Raw-spark-data) is a compact
 - [Library](#library)
 - [Reference](#reference)
   - [Normalization](#normalization)
-  - [Cache and environment variables](#cache-and-environment-variables)
+  - [Cache](#cache)
+  - [Environment variables](#environment-variables)
   - [Schema](#schema)
 - [Development](#development)
 
@@ -54,7 +55,7 @@ If you'd rather not use `npx` every time, `npm install -g @lucko/spark2json` giv
 | `-f, --file`      | Treat the input as a file path instead of a spark id                           |
 | `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)            |
 | `--no-normalize`  | Leave the data exactly as spark stores it, see [Normalization](#normalization) |
-| `--no-cache`      | Always download from the server, see [Cache](#cache-and-environment-variables) |
+| `--no-cache`      | Always download from the server, see [Cache](#cache)                           |
 | `--pretty`        | Indent the output so it's readable                                             |
 | `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema)           |
 
@@ -202,11 +203,27 @@ The data you get back follows spark's protobuf schema. It isn't typed here, it c
 
 By default, spark2json tidies the data up so it's easier to work with: stack traces are nested instead of stored as a flat list, children are sorted by time, and encoded values are unpacked into real JSON. If you'd rather have the data exactly as spark stores it, use `--no-normalize`.
 
-### Cache and environment variables
+### Cache
 
-Downloads from the content storage service are kept on disk, so running several commands on the same report only downloads it once. They go in `~/Library/Caches/spark2json` on macOS, `%LOCALAPPDATA%\spark2json\Cache` on Windows and `~/.cache/spark2json` elsewhere (set `SPARK2JSON_CACHE_DIR` to change it; on Linux `XDG_CACHE_HOME` is also respected). Nothing is ever removed from it, so delete the folder if it grows too big. The server and library don't use the cache. The MCP server also keeps the last report it read in memory, until it reads another or a minute passes without use.
+The CLI and MCP server keep downloaded reports on disk, so running several commands on the same report only downloads it once. The HTTP server and library don't use this cache.
 
-The CLI, MCP server and HTTP server download from `BYTEBIN_URL` if it's set. The HTTP server also sends `BYTEBIN_API_KEY`, with the caller's address, if that's set.
+| Platform | Location                          |
+| -------- | --------------------------------- |
+| macOS    | `~/Library/Caches/spark2json`     |
+| Windows  | `%LOCALAPPDATA%\spark2json\Cache` |
+| Other    | `~/.cache/spark2json`             |
+
+Nothing is ever removed, so delete the folder if it grows too big. To skip the cache for a command, pass `--no-cache`.
+
+The MCP server also keeps the last report it read in memory, until it reads another or a minute passes without use.
+
+### Environment variables
+
+| Variable               | Used by                      | What it does                                              |
+| ---------------------- | ---------------------------- | --------------------------------------------------------- |
+| `SPARK2JSON_CACHE_DIR` | CLI, MCP server              | Changes where the [cache](#cache) is kept                 |
+| `BYTEBIN_URL`          | CLI, MCP server, HTTP server | Downloads reports from this URL instead of the default    |
+| `BYTEBIN_API_KEY`      | HTTP server                  | Sent with each download, along with the caller's address  |
 
 ### Schema
 
