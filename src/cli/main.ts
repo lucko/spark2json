@@ -19,6 +19,17 @@ program
   });
 
 program
+  .command("view")
+  .description("explore the data in an interactive collapsible tree")
+  .argument("<input>", "spark code, or a .sparkprofile/.sparkheap/.sparkhealth path with --file")
+  .option("-f, --file", "treat the input as a local file path instead of a spark code")
+  .option("--metadata-only", "only include metadata")
+  .action(async (input: string, options: { file?: boolean; metadataOnly?: boolean }) => {
+    const { view } = await import("./view.js");
+    await view(input, { ...options, schema: program.opts().schema });
+  });
+
+program
   .command("serve")
   .description("start the HTTP server")
   .option("-p, --port <port>", "port to listen on", "3000")

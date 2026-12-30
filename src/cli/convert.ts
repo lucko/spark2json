@@ -1,21 +1,10 @@
-import { fetchSpark, loadSchema, readSparkFile, SparkError } from "../index.js";
+import { fail, readInput, type InputOptions } from "./input.js";
 
-export async function convert(
-  input: string,
-  options: { file?: boolean; pretty?: boolean; metadataOnly?: boolean; schema?: string },
-) {
+export async function convert(input: string, options: InputOptions & { pretty?: boolean }) {
   try {
-    const schema = await loadSchema(options.schema);
-    const parseOptions = { metadataOnly: options.metadataOnly, schema };
-    const data = options.file
-      ? await readSparkFile(input, parseOptions)
-      : await fetchSpark(input, {
-          ...parseOptions,
-          baseUrl: process.env.BYTEBIN_URL,
-        });
+    const data = await readInput(input, options);
     console.log(JSON.stringify(data, null, options.pretty ? 2 : undefined));
   } catch (err) {
-    console.error(err instanceof SparkError ? err.message : err);
-    process.exitCode = 1;
+    fail(err);
   }
 }
