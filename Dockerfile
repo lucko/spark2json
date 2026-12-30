@@ -1,5 +1,7 @@
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
+
+RUN npm install -g yarn@1
 
 COPY package.json yarn.lock tsconfig.json ./
 RUN yarn install --frozen-lockfile
@@ -9,7 +11,7 @@ RUN yarn build && yarn install --frozen-lockfile --production --ignore-scripts -
 
 
 
-FROM node:24-alpine
+FROM node:26-alpine
 
 RUN addgroup -S app && adduser -S -G app app
 USER app

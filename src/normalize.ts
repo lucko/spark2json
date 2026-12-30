@@ -28,7 +28,9 @@ export function normalizeSampler(data: SparkData): SparkData {
 
   // unflatten each thread's children based on childrenRefs.
   for (const thread of threads) {
-    if (!thread.childrenRefs?.length) continue;
+    if (!thread.childrenRefs?.length) {
+      continue;
+    }
     const flat = thread.children;
     const link = (node: Node) => {
       node.children = (node.childrenRefs ?? []).map((ref) => flat[ref]);
@@ -65,18 +67,43 @@ export function normalizeSampler(data: SparkData): SparkData {
   return data;
 }
 
+interface MetricSeries {
+  startTimestampMs?: number;
+  timestampDeltasMs?: number[];
+  timestampsMs?: number[];
+}
+
+function decodeMetricTimestamps(data: SparkData) {
+  const metrics = (data.metadata as { metrics?: Record<string, MetricSeries | null> } | undefined)?.metrics;
+  for (const series of Object.values(metrics ?? {})) {
+    if (!series?.timestampDeltasMs) {
+      continue;
+    }
+    let time = series.startTimestampMs ?? 0;
+    series.timestampsMs = series.timestampDeltasMs.map((delta) => (time += delta));
+    delete series.startTimestampMs;
+    delete series.timestampDeltasMs;
+  }
+}
+
 /**
  * Tidies up metadata, in place, for any type of spark data.
  *
  * - Parses the JSON-encoded values of `metadata.serverConfigurations`. Values that
  *   aren't valid JSON are left as strings.
+ * - Turns the delta-encoded times of each `metadata.metrics` series into `timestampsMs`,
+ *   one epoch time per value.
  */
 export function normalizeMetadata(data: SparkData): SparkData {
+  decodeMetricTimestamps(data);
+
   const configs = (data.metadata as { serverConfigurations?: Record<string, unknown> } | undefined)
     ?.serverConfigurations;
   if (configs && typeof configs === "object") {
     for (const [name, value] of Object.entries(configs)) {
-      if (typeof value !== "string") continue;
+      if (typeof value !== "string") {
+        continue;
+      }
       try {
         configs[name] = JSON.parse(value);
       } catch {

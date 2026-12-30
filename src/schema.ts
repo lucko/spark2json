@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import compile from "pbf/compile.js";
+import { compile } from "pbf/compile";
 import protoSchema from "protocol-buffers-schema";
 
 export const DEFAULT_SCHEMA_URL = "https://raw.githubusercontent.com/lucko/spark-viewer/master/proto/spark.proto";

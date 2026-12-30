@@ -5,6 +5,7 @@ import { JSONPath } from "jsonpath-plus";
 import { fetchSpark, loadSchema, SparkError } from "../../index.js";
 
 const CACHE_CONTROL = "public, max-age=604800, immutable";
+const SPARK_ID = /^[\w-]+$/;
 
 export async function serve(options: { port: number; schema?: string }) {
   const schema = await loadSchema(options.schema);
@@ -14,9 +15,16 @@ export async function serve(options: { port: number; schema?: string }) {
   app.use(cors());
   app.disable("x-powered-by");
   app.enable("trust proxy");
+  // express 5 no longer parses brackets and repeated keys by default
+  app.set("query parser", "extended");
 
   app.get("/:id", async (req, res) => {
     res.set("Cache-Control", "no-store");
+    // anything else could reach other paths of the content service, with our API key
+    if (!SPARK_ID.test(req.params.id)) {
+      res.status(400).send("invalid id");
+      return;
+    }
     let headers: Record<string, string> = {};
     if (process.env.BYTEBIN_API_KEY) {
       headers = {
@@ -41,7 +49,9 @@ export async function serve(options: { port: number; schema?: string }) {
         res.status(400).send(err.message);
         return;
       }
-      throw err;
+      console.error(err);
+      res.status(502).send("could not fetch from the content service");
+      return;
     }
 
     try {
@@ -51,7 +61,7 @@ export async function serve(options: { port: number; schema?: string }) {
           path: req.query.path as string,
           json: data,
           wrap: false,
-          preventEval: true,
+          eval: false,
         });
       }
       res.set("Cache-Control", CACHE_CONTROL);

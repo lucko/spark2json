@@ -1,9 +1,10 @@
-import { fail, readInput, type InputOptions } from "../util/input.js";
+import { fail, readDataInput, type InputOptions } from "../util/input.js";
+import { jsonText } from "../util/format.js";
 
-export async function convert(input: string, options: InputOptions & { pretty?: boolean }) {
+export async function convert(idOrFile: string, options: InputOptions & { pretty?: boolean }) {
   try {
-    const data = await readInput(input, options);
-    console.log(JSON.stringify(data, null, options.pretty ? 2 : undefined));
+    const data = await readDataInput(idOrFile, options);
+    console.log(jsonText(data, options.pretty));
   } catch (err) {
     fail(err);
   }

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import { STATUS_CODES } from "node:http";
 import path from "node:path";
-import Pbf from "pbf";
+import { PbfReader } from "pbf";
 import { normalizeMetadata, normalizeSampler } from "./normalize.js";
 import { loadSchema, type Schema } from "./schema.js";
 
@@ -98,6 +98,9 @@ export async function fetchSpark(id: string, options: FetchOptions = {}): Promis
   try {
     return await parseSpark(buffer, { ...options, contentType });
   } catch (err) {
+    if (err instanceof SparkError) {
+      throw err;
+    }
     throw new SparkError(`parse error: ${(err as Error).message}`);
   }
 }
@@ -115,27 +118,27 @@ export async function parseSpark(
 ): Promise<SparkData> {
   const schema = options.schema ?? (await loadSchema());
   const full = !options.metadataOnly;
-  const pbf = new Pbf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  const pbf = new PbfReader(buffer);
 
   let data: SparkData;
   switch (options.contentType) {
     case CONTENT_TYPES.sampler:
       data = {
         type: "sampler",
-        ...(full ? schema.SamplerData : schema.SamplerDataLite).read(pbf),
+        ...(full ? schema.readSamplerData : schema.readSamplerDataLite)(pbf),
       };
       break;
     case CONTENT_TYPES.heap:
       data = {
         type: "heap",
-        ...(full ? schema.HeapData : schema.HeapDataLite).read(pbf),
+        ...(full ? schema.readHeapData : schema.readHeapDataLite)(pbf),
       };
       break;
     case CONTENT_TYPES.health:
-      data = { type: "health", ...schema.HealthDataLite.read(pbf) };
+      data = { type: "health", ...schema.readHealthDataLite(pbf) };
       break;
     default:
-      throw new SparkError(`unknown content type: ${options.contentType}`);
+      throw new SparkError(`not spark data: the content type is ${options.contentType || "missing"}`);
   }
 
   if (options.normalize === false) {

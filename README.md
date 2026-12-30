@@ -8,61 +8,64 @@ spark's [raw data](https://spark.lucko.me/docs/misc/Raw-spark-data) is a compact
   <img src=".github/screenshot.png" alt="Browsing a spark profile with the view command" width="500">
 </p>
 
+## Contents
+
+- [Getting started](#getting-started)
+- [Command line](#command-line)
+  - [Convert to JSON](#convert-to-json)
+  - [Explore interactively](#explore-interactively)
+  - [Search and summarise](#search-and-summarise)
+- [AI agents](#ai-agents)
+  - [MCP server](#mcp-server)
+  - [Skill file](#skill-file)
+- [HTTP server](#http-server)
+  - [Docker](#docker)
+- [Library](#library)
+- [Reference](#reference)
+  - [Normalization](#normalization)
+  - [Cache and environment variables](#cache-and-environment-variables)
+  - [Schema](#schema)
+- [Development](#development)
+
 ## Getting started
 
-You need Node 20 or newer. There's nothing to install, just run it with `npx`:
+You need Node 22.12 or newer. There's nothing to install, just run it with `npx`:
 
 ```
-npx @lucko/spark2json <id>
+npx @lucko/spark2json convert <id>
 ```
 
-where `<id>` is the last part of a spark URL, so for `https://spark.lucko.me/abcdef` it's `abcdef`. You can also point it at a file you downloaded (`.sparkprofile`, `.sparkheap` or `.sparkhealth`) by adding `--file`:
+where `<id>` is the last part of a spark URL, so for `https://spark.lucko.me/abcdef` it's `abcdef` (the full link works too). You can also point it at a file you downloaded (`.sparkprofile`, `.sparkheap` or `.sparkhealth`) by adding `--file`:
 
 ```
-npx @lucko/spark2json --file ./abcdef.sparkprofile
+npx @lucko/spark2json convert --file ./abcdef.sparkprofile
 ```
 
 If you'd rather not use `npx` every time, `npm install -g @lucko/spark2json` gives you a `spark2json` command.
 
-## Printing JSON
+## Command line
 
-`convert` is the default command, so the examples above are the same as `spark2json convert <id>`. The JSON goes to stdout, so it pipes nicely into tools like `jq`.
+### Convert to JSON
 
-| Option            | What it does                                                         |
-| ----------------- | -------------------------------------------------------------------- |
-| `-f, --file`      | Treat the input as a file path instead of a spark id                 |
-| `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)  |
-| `--no-normalize`  | Leave sampler data as spark stores it, see [below](#sampler-data)    |
-| `--no-cache`      | Always download from the server, see [Cache](#cache)                 |
-| `--pretty`        | Indent the output so it's readable                                   |
-| `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema) |
+`convert` prints the whole report as JSON. It goes to stdout, so it pipes nicely into tools like `jq`.
+
+| Option            | What it does                                                                   |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `-f, --file`      | Treat the input as a file path instead of a spark id                           |
+| `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)            |
+| `--no-normalize`  | Leave the data exactly as spark stores it, see [Normalization](#normalization) |
+| `--no-cache`      | Always download from the server, see [Cache](#cache-and-environment-variables) |
+| `--pretty`        | Indent the output so it's readable                                             |
+| `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema)           |
 
 ```
-npx @lucko/spark2json abcdef --metadata-only --pretty
-npx @lucko/spark2json abcdef | jq '.metadata.platform'
+npx @lucko/spark2json convert abcdef --metadata-only --pretty
+npx @lucko/spark2json convert abcdef | jq '.metadata.platform'
 ```
 
 Profiles can get big. A long sampler profile can easily be over 100MB of JSON, which is a lot to scroll through or process.
 
-### Sampler data
-
-To keep sampler profiles safe to encode, spark stores each thread's stack frames as one long flat list, with `childrenRefs` pointing at the index of each frame's children. That's awkward to work with, so by default spark2json tidies it up for you:
-
-- every `children` array holds the actual child frames, and `childrenRefs` is removed
-- `time` is filled in as the total of the per-window `times`
-- every `children` array is sorted by `time`, longest first
-
-Older profiles are already nested, so only the sorting applies to them. If you'd rather have the data exactly as spark stores it, use `--no-normalize`.
-
-### Cache
-
-Downloads from the content storage service are kept on disk, so running several commands on the same report only downloads it once. They go in `~/Library/Caches/spark2json` on macOS, `%LOCALAPPDATA%\spark2json\Cache` on Windows and `~/.cache/spark2json` elsewhere (set `SPARK2JSON_CACHE_DIR` to change it). The server and library don't use the cache.
-
-## Using with AI agents
-
-The `outline` and `query` CLI commands are meant for tools and agents that will otherwise struggle to read the whole report at once: look around with `outline`, then fetch exactly what you need with `query --max-bytes`. A [skill file](skills/spark2json/SKILL.md) describes this workflow, the shape of the data and some recipes, and ships in the npm package. Agents should run this tool locally rather than fetching `?raw=1` URLs, which return the whole document and can't be queried.
-
-## Exploring in the terminal
+### Explore interactively
 
 ```
 npx @lucko/spark2json view <id>
@@ -81,9 +84,46 @@ npx @lucko/spark2json view --file ./abcdef.sparkprofile
 | `g` / `G`            | Jump to the top / bottom                                  |
 | `q` or `esc`         | Quit                                                      |
 
-The path to the selected value is shown at the top, which is handy if you want to use it with `jq` or the server's `path` parameter afterwards. `view` needs an interactive terminal, and it also accepts `--metadata-only` if the full data is too heavy to load.
+The path to the selected value is shown at the top, which is handy if you want to use it with `query` or the server's `path` parameter afterwards. `view` needs an interactive terminal, and it also accepts `--metadata-only` if the full data is too heavy to load.
 
-## Running a server
+### Search and summarise
+
+These are for finding things in a report without reading all of it:
+
+- `outline` gives a short, bounded overview of the data. `--descend children` follows the heaviest call path in one go, and `--omit` hides noisy keys.
+- `query` fetches exactly what you need with a JSONPath expression. `--fields` keeps only some keys, and `--match` finds objects by a key's value, for example every frame in one package.
+- `hotspots` ranks the methods, classes, packages or sources (usually plugins or mods) that take the most time, by self time or total time. `--group-by source` gives totals per source, `--contains` narrows it to groups whose name contains some text (any case), `--callers` shows the call chains leading into each group, and `--path` ranks within one branch. On heap summaries it ranks types or packages by size.
+
+`outline` and `hotspots` cut off very long output and say so.
+
+## AI agents
+
+An agent can use the MCP server, or the command line with the skill file. Either way, have it run this tool locally rather than fetching from the official site, which saves load on shared infrastructure.
+
+### MCP server
+
+`spark2json mcp` starts an [MCP](https://modelcontextprotocol.io) server on stdio with three tools, `spark_outline`, `spark_query` and `spark_hotspots`, which work like the [search commands](#search-and-summarise). Add it to your client:
+
+```bash
+# Claude Code
+claude mcp add spark2json -- npx -y @lucko/spark2json mcp
+
+# Codex
+codex mcp add spark2json -- npx -y @lucko/spark2json mcp
+
+# Gemini
+gemini mcp add spark2json npx -y @lucko/spark2json mcp
+```
+
+If your client isn't listed, give it the command `npx -y @lucko/spark2json mcp`.
+
+Tools only accept spark ids unless you add `--allow-files`, which lets them read local `.sparkprofile`, `.sparkheap` and `.sparkhealth` files.
+
+### Skill file
+
+If you'd rather not run an MCP server, a [skill file](skills/spark2json/SKILL.md) teaches an agent the same workflow using the CLI. It ships in the npm package.
+
+## HTTP server
 
 ```
 npx @lucko/spark2json serve
@@ -99,15 +139,15 @@ GET http://localhost:3000/<id>?full=1&normalize=0
 GET http://localhost:3000/<id>?path=$.metadata.platform
 ```
 
-Without `full=1` you only get the metadata. Sampler data is [normalized](#sampler-data) unless you pass `normalize=0`. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.
+Without `full=1` you only get the metadata. Sampler data is [normalized](#normalization) unless you pass `normalize=0`. Unlike the CLI, the server leaves encoded values in the metadata as spark stores them. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.
 
-If you're using the official spark viewer website, you don't need to run anything yourself. Add `?raw=1` to any report URL:
+If you're using the official spark viewer website, you don't need to run anything yourself. Add `?raw=1` to any report URL to get its metadata, plus `&full=true` for everything or `&path=` for one part (see [spark's docs](https://spark.lucko.me/docs/misc/Raw-spark-data)):
 
 ```
 GET https://spark.lucko.me/abcdef?raw=1
 ```
 
-## Docker
+### Docker
 
 An image is published to the GitHub container registry. By default it runs the server:
 
@@ -118,13 +158,13 @@ docker run -p 3000:3000 ghcr.io/lucko/spark2json
 Anything you put after the image name is passed to the CLI instead:
 
 ```
-docker run --rm ghcr.io/lucko/spark2json <id> --pretty
-docker run --rm -v "$PWD:/data" ghcr.io/lucko/spark2json --file /data/abcdef.sparkprofile
+docker run --rm ghcr.io/lucko/spark2json convert <id> --pretty
+docker run --rm -v "$PWD:/data" ghcr.io/lucko/spark2json convert --file /data/abcdef.sparkprofile
 ```
 
 Add `-it` if you want to use `view`.
 
-## Library usage
+## Library
 
 It's quite simple!
 
@@ -135,20 +175,20 @@ const data = await fetchSpark("abcdef");
 console.log(data.type); // "sampler", "heap" or "health"
 ```
 
-That's all you need for something like a Discord bot: give it the id from a spark URL and you get the JSON back. A few things you can tweak:
+That's all you need for something that just wants to access the data: give it the id from a spark URL and you get the JSON back. A few things you can tweak:
 
 ```ts
 const data = await fetchSpark("abcdef", {
   metadataOnly: true, // skip the bulky parts
-  normalize: false, // keep sampler data in spark's flat format
+  normalize: false, // keep the data exactly as spark stores it
   signal: AbortSignal.timeout(5000), // give up after 5 seconds
   headers: { "User-Agent": "my-bot" },
 });
 ```
 
-If you turn normalizing off, you can still apply it later with `normalizeSampler(data)`, which changes the data in place.
+If you turn normalizing off, you can still apply it later with `normalizeSampler(data)` and `normalizeMetadata(data)`, which change the data in place.
 
-If something goes wrong, a `SparkError` is thrown. HTTP failures carry the status code in `error.status`.
+If the report can't be fetched or decoded, a `SparkError` is thrown. HTTP failures carry the status code in `error.status`. Network errors, timeouts and schema loading errors are thrown as they are.
 
 ```ts
 import { fetchSpark, SparkError } from "@lucko/spark2json";
@@ -164,7 +204,19 @@ try {
 
 The data you get back follows spark's protobuf schema. It isn't typed here, it can change whenever spark changes, and it isn't part of this package's API, so don't rely on specific fields staying the same between spark versions.
 
-## Schema
+## Reference
+
+### Normalization
+
+By default, spark2json tidies the data up so it's easier to work with: stack traces are nested instead of stored as a flat list, children are sorted by time, and encoded values are unpacked into real JSON. If you'd rather have the data exactly as spark stores it, use `--no-normalize`.
+
+### Cache and environment variables
+
+Downloads from the content storage service are kept on disk, so running several commands on the same report only downloads it once. They go in `~/Library/Caches/spark2json` on macOS, `%LOCALAPPDATA%\spark2json\Cache` on Windows and `~/.cache/spark2json` elsewhere (set `SPARK2JSON_CACHE_DIR` to change it; on Linux `XDG_CACHE_HOME` is also respected). Nothing is ever removed from it, so delete the folder if it grows too big. The server and library don't use the cache. The MCP server also keeps the last report it read in memory, until it reads another or a minute passes without use.
+
+The CLI, MCP server and HTTP server download from `BYTEBIN_URL` if it's set. The HTTP server also sends `BYTEBIN_API_KEY`, with the caller's address, if that's set.
+
+### Schema
 
 The schema used to decode the data is fetched from the [spark-viewer repo](https://github.com/lucko/spark-viewer/blob/master/proto/spark.proto) the first time it's needed, so internet access is required, but you always get the latest version. If you want to use a local copy or a different URL, pass `--schema <file or url>` to the CLI, or use `loadSchema(source)` and hand the result to the library functions through the `schema` option.
 

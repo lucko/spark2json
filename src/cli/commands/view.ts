@@ -1,5 +1,5 @@
-import { fail, readInput, type InputOptions } from "../util/input.js";
-import { childPath, isContainer, preview, ROOT_PATH, size, summary } from "../util/tree.js";
+import { fail, readDataInput, type InputOptions } from "../util/input.js";
+import { childPath, definedEntries, isContainer, preview, ROOT_PATH, size, summary } from "../util/tree.js";
 
 interface Row {
   key: string;
@@ -11,7 +11,7 @@ interface Row {
 
 type Part = [text: string, style?: string];
 
-export async function view(input: string, options: InputOptions) {
+export async function view(idOrFile: string, options: InputOptions) {
   const { stdin, stdout } = process;
   if (!stdin.isTTY || !stdout.isTTY) {
     return fail("view needs an interactive terminal");
@@ -20,7 +20,7 @@ export async function view(input: string, options: InputOptions) {
   let data;
   try {
     console.error("loading...");
-    data = await readInput(input, options);
+    data = await readDataInput(idOrFile, options);
   } catch (err) {
     return fail(err);
   }
@@ -37,7 +37,9 @@ export async function view(input: string, options: InputOptions) {
     const parts: Part[] = [[INDENT.repeat(row.depth) + marker + " "], [row.key, STYLE.key], [": "]];
     if (isContainer(value)) {
       parts.push([summary(value), STYLE.dim]);
-      if (row.inArray && !expanded.has(row.path)) parts.push([INDENT + preview(value), STYLE.preview]);
+      if (row.inArray && !expanded.has(row.path)) {
+        parts.push([INDENT + preview(value), STYLE.preview]);
+      }
     } else if (typeof value === "string") {
       parts.push([JSON.stringify(value.slice(0, stdout.columns)), STYLE.string]);
     } else {
@@ -50,7 +52,9 @@ export async function view(input: string, options: InputOptions) {
     const height = stdout.rows - CHROME_ROWS;
     top = Math.max(0, Math.min(top, cursor), cursor - height + 1);
     const body = rows.slice(top, top + height).map((row, i) => rowLine(row, top + i === cursor));
-    while (body.length < height) body.push("");
+    while (body.length < height) {
+      body.push("");
+    }
     const header = paint([[rows[cursor].path, STYLE.bold]], stdout.columns, false);
     const footer = paint([[` ${cursor + 1}/${rows.length}  ${FOOTER_HINTS}`, STYLE.dim]], stdout.columns, false);
     const lines = [header, ...body, footer].map((line) => line + ANSI.clearToLineEnd);
@@ -58,9 +62,14 @@ export async function view(input: string, options: InputOptions) {
   };
 
   const setExpanded = (row: Row, open: boolean) => {
-    if (!isContainer(row.value) || expanded.has(row.path) === open) return false;
-    if (open) expanded.add(row.path);
-    else expanded.delete(row.path);
+    if (!isContainer(row.value) || expanded.has(row.path) === open) {
+      return false;
+    }
+    if (open) {
+      expanded.add(row.path);
+    } else {
+      expanded.delete(row.path);
+    }
     rows = buildRows(data, expanded);
     return true;
   };
@@ -71,7 +80,9 @@ export async function view(input: string, options: InputOptions) {
 
   const parentOf = (index: number) => {
     let i = index;
-    while (i > 0 && rows[i].depth >= rows[index].depth) i--;
+    while (i > 0 && rows[i].depth >= rows[index].depth) {
+      i--;
+    }
     return i;
   };
 
@@ -79,21 +90,35 @@ export async function view(input: string, options: InputOptions) {
     const row = rows[cursor];
     const page = stdout.rows - CHROME_ROWS;
     const is = (group: string[]) => group.includes(key);
-    if (is(KEYS.quit)) return true;
-    if (is(KEYS.up)) move(cursor - 1);
-    else if (is(KEYS.down)) move(cursor + 1);
-    else if (is(KEYS.pageUp)) move(cursor - page);
-    else if (is(KEYS.pageDown)) move(cursor + page);
-    else if (is(KEYS.top)) move(0);
-    else if (is(KEYS.bottom)) move(rows.length - 1);
-    else if (is(KEYS.expand)) setExpanded(row, true) || move(cursor + 1);
-    else if (is(KEYS.collapse)) setExpanded(row, false) || move(parentOf(cursor));
-    else if (is(KEYS.toggle)) setExpanded(row, !expanded.has(row.path));
+    if (is(KEYS.quit)) {
+      return true;
+    }
+    if (is(KEYS.up)) {
+      move(cursor - 1);
+    } else if (is(KEYS.down)) {
+      move(cursor + 1);
+    } else if (is(KEYS.pageUp)) {
+      move(cursor - page);
+    } else if (is(KEYS.pageDown)) {
+      move(cursor + page);
+    } else if (is(KEYS.top)) {
+      move(0);
+    } else if (is(KEYS.bottom)) {
+      move(rows.length - 1);
+    } else if (is(KEYS.expand)) {
+      setExpanded(row, true) || move(cursor + 1);
+    } else if (is(KEYS.collapse)) {
+      setExpanded(row, false) || move(parentOf(cursor));
+    } else if (is(KEYS.toggle)) {
+      setExpanded(row, !expanded.has(row.path));
+    }
   };
 
   let restored = false;
   const restore = () => {
-    if (restored) return;
+    if (restored) {
+      return;
+    }
     restored = true;
     stdout.write(ANSI.leaveAltScreen);
     stdin.setRawMode(false);
@@ -111,7 +136,9 @@ export async function view(input: string, options: InputOptions) {
   await new Promise<void>((resolve) => {
     stdin.on("data", (chunk: string) => {
       for (const key of chunk.match(KEY_PATTERN) ?? []) {
-        if (handle(key)) return resolve();
+        if (handle(key)) {
+          return resolve();
+        }
       }
       render();
     });
@@ -165,7 +192,7 @@ function buildRows(root: unknown, expanded: Set<string>): Row[] {
     rows.push({ key, value, path, depth, inArray });
     if (isContainer(value) && expanded.has(path)) {
       const isArray = Array.isArray(value);
-      for (const [k, v] of Object.entries(value)) {
+      for (const [k, v] of definedEntries(value)) {
         walk(k, v, childPath(path, k, isArray), depth + 1, isArray);
       }
     }
@@ -186,7 +213,10 @@ function paint(parts: Part[], width: number, selected: boolean) {
     room -= t.length;
     line += style && t ? `${ESC}[${style}m${t}${ESC}[${styleOff(style)}m` : t;
   }
-  if (total > width) line += ELLIPSIS;
-  else if (selected) line += " ".repeat(width - total);
+  if (total > width) {
+    line += ELLIPSIS;
+  } else if (selected) {
+    line += " ".repeat(width - total);
+  }
   return selected ? ANSI.selectedBackground + line + ANSI.defaultBackground : line;
 }

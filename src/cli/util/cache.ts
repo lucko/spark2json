@@ -18,25 +18,33 @@ function cacheDir() {
   }
 }
 
-/**
- * Wraps `fetch` so successful downloads are kept on disk. A bytebin id never changes, so entries
- * are never invalidated or cleaned up. Cache failures are ignored and fall back to the real fetch.
- */
-export function cachedFetch(realFetch: typeof fetch = fetch): typeof fetch {
-  return async (input, init) => {
-    const key = path.join(cacheDir(), createHash("sha1").update(String(input)).digest("hex"));
-    try {
-      const [body, type] = await Promise.all([fs.readFile(key), fs.readFile(key + ".type", "utf8")]);
-      return new Response(body, { headers: { "content-type": type } });
-    } catch {
-      // ignore
+const NO_BODY_STATUSES = [101, 103, 204, 205, 304];
+
+interface Download {
+  status: number;
+  type: string;
+  body: Buffer | null;
+}
+
+/** Downloads in progress, so that several requests for one report only fetch it once. */
+const inProgress = new Map<string, Promise<Download>>();
+
+const isSparkType = (type: string) => type.startsWith("application/x-spark-");
+
+async function readThroughCache(key: string, fetchRemote: () => Promise<Response>): Promise<Download> {
+  try {
+    const [body, type] = await Promise.all([fs.readFile(key), fs.readFile(key + ".type", "utf8")]);
+    if (isSparkType(type)) {
+      return { status: 200, type, body };
     }
+  } catch {
+    // ignore
+  }
 
-    const res = await realFetch(input, init);
-    if (!res.ok) return res;
-
-    const body = Buffer.from(await res.arrayBuffer());
-    const type = res.headers.get("content-type") ?? "";
+  const res = await fetchRemote();
+  const type = res.headers.get("content-type") ?? "";
+  const body = NO_BODY_STATUSES.includes(res.status) ? null : Buffer.from(await res.arrayBuffer());
+  if (res.ok && body && isSparkType(type)) {
     try {
       await fs.mkdir(path.dirname(key), { recursive: true });
       const tmp = `${key}.${process.pid}.tmp`;
@@ -44,6 +52,24 @@ export function cachedFetch(realFetch: typeof fetch = fetch): typeof fetch {
       await fs.writeFile(key + ".type", type);
       await fs.rename(tmp, key);
     } catch {}
-    return new Response(body, { headers: { "content-type": type } });
+  }
+  return { status: res.status, type, body };
+}
+
+/**
+ * Wraps `fetch` so spark data that downloads successfully is kept on disk. A bytebin id never changes,
+ * so entries are never invalidated or cleaned up. Cache failures are ignored and fall back to the real fetch.
+ */
+export function cachedFetch(realFetch: typeof fetch = fetch): typeof fetch {
+  return async (input, init) => {
+    const key = path.join(cacheDir(), createHash("sha1").update(String(input)).digest("hex"));
+
+    let download = inProgress.get(key);
+    if (!download) {
+      download = readThroughCache(key, () => realFetch(input, init)).finally(() => inProgress.delete(key));
+      inProgress.set(key, download);
+    }
+    const { status, type, body } = await download;
+    return new Response(body && new Uint8Array(body), { status, headers: { "content-type": type } });
   };
 }

@@ -1,19 +1,4 @@
-declare module "pbf" {
-  export default class Pbf {
-    constructor(buffer: Uint8Array);
-  }
-}
-
-declare module "pbf/compile.js" {
-  const compile: (schema: unknown) => Record<string, { read(pbf: unknown): object }>;
-  export default compile;
-}
-
 declare module "protocol-buffers-schema" {
-  const schema: { parse(proto: string | Buffer): unknown };
+  const schema: { parse(proto: string | Buffer): import("pbf/compile").ProtoSchema };
   export default schema;
-}
-
-declare module "jsonpath-plus" {
-  export function JSONPath(options: { path: string; json: object; wrap?: boolean; preventEval?: boolean }): unknown;
 }
