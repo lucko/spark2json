@@ -22,7 +22,7 @@ export async function serve(options: { port: number; schema?: string }) {
       };
     }
 
-    const full = !!req.query.full || req.query.full == "1";
+    const full = ["", "1", "true"].includes(req.query.full as string);
     let data;
     try {
       data = await fetchSpark(req.params.code, {
@@ -48,9 +48,13 @@ export async function serve(options: { port: number; schema?: string }) {
           wrap: false,
           preventEval: true,
         });
-        res.send(result);
+        if (result === undefined) {
+          res.status(204).end();
+        } else {
+          res.json(result);
+        }
       } else {
-        res.send(data);
+        res.json(data);
       }
     } catch (e) {
       console.error(e);

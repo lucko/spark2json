@@ -61,6 +61,6 @@ export function normalizeSampler(data: SparkData): SparkData {
   for (const node of nodes) {
     node.children.sort((a, b) => b.time - a.time);
   }
-  
+
   return data;
 }

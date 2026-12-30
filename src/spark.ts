@@ -73,7 +73,7 @@ const FILE_EXTENSIONS: Record<string, string> = {
  */
 export async function fetchSpark(code: string, options: FetchOptions = {}): Promise<SparkData> {
   const doFetch = options.fetch ?? fetch;
-  const res = await doFetch((options.baseUrl ?? "https://bytebin.lucko.me/") + code, {
+  const res = await doFetch((options.baseUrl ?? "https://bytebin.lucko.me/").replace(/\/?$/, "/") + code, {
     headers: { "User-Agent": "spark2json", ...options.headers },
     signal: options.signal,
   });
