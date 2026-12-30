@@ -38,7 +38,9 @@
   "scripts": {
     "build": "tsc",
     "prepublishOnly": "yarn build",
-    "start": "node dist/cli/main.js serve"
+    "start": "node dist/cli/main.js serve",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "commander": "^15.1.0",
@@ -54,6 +56,7 @@
     "@types/express": "4",
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2"
   }
 }

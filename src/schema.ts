@@ -2,8 +2,7 @@ import fs from "node:fs/promises";
 import compile from "pbf/compile.js";
 import protoSchema from "protocol-buffers-schema";
 
-export const DEFAULT_SCHEMA_URL =
-  "https://raw.githubusercontent.com/lucko/spark-viewer/master/proto/spark.proto";
+export const DEFAULT_SCHEMA_URL = "https://raw.githubusercontent.com/lucko/spark-viewer/master/proto/spark.proto";
 
 /** A compiled spark protobuf schema, as returned by {@link loadSchema}. */
 export type Schema = ReturnType<typeof compile>;

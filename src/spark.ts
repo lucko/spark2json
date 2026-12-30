@@ -102,9 +102,15 @@ export async function parseSpark(
 
   switch (options.contentType) {
     case CONTENT_TYPES.sampler:
-      return { type: "sampler", ...(full ? schema.SamplerData : schema.SamplerDataLite).read(pbf) };
+      return {
+        type: "sampler",
+        ...(full ? schema.SamplerData : schema.SamplerDataLite).read(pbf),
+      };
     case CONTENT_TYPES.heap:
-      return { type: "heap", ...(full ? schema.HeapData : schema.HeapDataLite).read(pbf) };
+      return {
+        type: "heap",
+        ...(full ? schema.HeapData : schema.HeapDataLite).read(pbf),
+      };
     case CONTENT_TYPES.health:
       return { type: "health", ...schema.HealthDataLite.read(pbf) };
     default:
@@ -123,7 +129,10 @@ export async function readSparkFile(file: string, options: ParseOptions = {}): P
     if (!contentType) {
       throw new Error("Unknown file extension. Use .sparkprofile or .sparkheap or .sparkhealth");
     }
-    return await parseSpark(await fs.readFile(file), { ...options, contentType });
+    return await parseSpark(await fs.readFile(file), {
+      ...options,
+      contentType,
+    });
   } catch (err) {
     throw new SparkError("Failed to read or parse file: " + (err as Error).message);
   }
