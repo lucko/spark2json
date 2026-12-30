@@ -2,7 +2,9 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import { JSONPath } from "jsonpath-plus";
-import { fetchSpark, loadSchema, SparkError } from "../index.js";
+import { fetchSpark, loadSchema, SparkError } from "../../index.js";
+
+const CACHE_CONTROL = "public, max-age=604800, immutable";
 
 export async function serve(options: { port: number; schema?: string }) {
   const schema = await loadSchema(options.schema);
@@ -13,7 +15,8 @@ export async function serve(options: { port: number; schema?: string }) {
   app.disable("x-powered-by");
   app.enable("trust proxy");
 
-  app.get("/:code", async (req, res) => {
+  app.get("/:id", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     let headers: Record<string, string> = {};
     if (process.env.BYTEBIN_API_KEY) {
       headers = {
@@ -25,7 +28,7 @@ export async function serve(options: { port: number; schema?: string }) {
     const full = ["", "1", "true"].includes(req.query.full as string);
     let data;
     try {
-      data = await fetchSpark(req.params.code, {
+      data = await fetchSpark(req.params.id, {
         schema,
         headers,
         baseUrl: process.env.BYTEBIN_URL,
@@ -41,20 +44,20 @@ export async function serve(options: { port: number; schema?: string }) {
     }
 
     try {
+      let body: unknown = data;
       if (req.query.path) {
-        const result = new JSONPath({
+        body = JSONPath({
           path: req.query.path as string,
           json: data,
           wrap: false,
           preventEval: true,
         });
-        if (result === undefined) {
-          res.status(204).end();
-        } else {
-          res.json(result);
-        }
+      }
+      res.set("Cache-Control", CACHE_CONTROL);
+      if (body === undefined) {
+        res.status(204).end();
       } else {
-        res.json(data);
+        res.json(body);
       }
     } catch (e) {
       console.error(e);

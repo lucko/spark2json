@@ -15,7 +15,5 @@ declare module "protocol-buffers-schema" {
 }
 
 declare module "jsonpath-plus" {
-  export class JSONPath {
-    constructor(options: { path: string; json: object; wrap?: boolean; preventEval?: boolean });
-  }
+  export function JSONPath(options: { path: string; json: object; wrap?: boolean; preventEval?: boolean }): unknown;
 }

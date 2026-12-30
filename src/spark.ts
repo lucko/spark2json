@@ -18,7 +18,7 @@ export type SparkData = {
 
 /** Thrown when spark data cannot be fetched, read or parsed. */
 export class SparkError extends Error {
-  /** HTTP status, when the failure came from the bytebin response. */
+  /** HTTP status, when the failure came from the content service response. */
   readonly status?: number;
 
   constructor(message: string, status?: number) {
@@ -41,7 +41,7 @@ export interface ParseOptions {
 }
 
 export interface FetchOptions extends ParseOptions {
-  /** Base URL of the bytebin instance. Default: `https://bytebin.lucko.me/`. */
+  /** Base URL of the content service instance. Default: `https://spark-usercontent.lucko.me/`. */
   baseUrl?: string;
   /** Extra request headers, merged over the default `User-Agent: spark2json`. */
   headers?: Record<string, string>;
@@ -64,16 +64,16 @@ const FILE_EXTENSIONS: Record<string, string> = {
 };
 
 /**
- * Fetches spark data from bytebin and decodes it.
+ * Fetches spark data from the content service and decodes it.
  *
- * @param code the spark URL key, e.g. `abcdef` from `https://spark.lucko.me/abcdef`
+ * @param id the spark viewer id, e.g. `abcdef` from `https://spark.lucko.me/abcdef`
  * @throws {SparkError} if the request fails or the data cannot be decoded
  * @example
  * const data = await fetchSpark("abcdef", { metadataOnly: true });
  */
-export async function fetchSpark(code: string, options: FetchOptions = {}): Promise<SparkData> {
+export async function fetchSpark(id: string, options: FetchOptions = {}): Promise<SparkData> {
   const doFetch = options.fetch ?? fetch;
-  const res = await doFetch((options.baseUrl ?? "https://bytebin.lucko.me/").replace(/\/?$/, "/") + code, {
+  const res = await doFetch((options.baseUrl ?? "https://spark-usercontent.lucko.me/").replace(/\/?$/, "/") + id, {
     headers: { "User-Agent": "spark2json", ...options.headers },
     signal: options.signal,
   });
@@ -95,7 +95,7 @@ export async function fetchSpark(code: string, options: FetchOptions = {}): Prom
  * Decodes spark data you already have.
  *
  * @param buffer the raw protobuf bytes
- * @param options.contentType the bytebin content type, e.g. `application/x-spark-sampler`
+ * @param options.contentType the content type, e.g. `application/x-spark-sampler`
  * @throws {SparkError} if the content type is not a known spark type
  */
 export async function parseSpark(

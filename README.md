@@ -30,9 +30,10 @@ If you'd rather not use `npx` every time, `npm install -g @lucko/spark2json` giv
 
 | Option            | What it does                                                         |
 | ----------------- | -------------------------------------------------------------------- |
-| `-f, --file`      | Treat the input as a file path instead of a spark code               |
+| `-f, --file`      | Treat the input as a file path instead of a spark id                 |
 | `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)  |
 | `--no-normalize`  | Leave sampler data as spark stores it, see [below](#sampler-data)    |
+| `--no-cache`      | Always download from the server, see [Cache](#cache)                    |
 | `--pretty`        | Indent the output so it's readable                                   |
 | `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema) |
 
@@ -52,6 +53,14 @@ To keep sampler profiles safe to encode, spark stores each thread's stack frames
 - every `children` array is sorted by `time`, longest first
 
 Older profiles are already nested, so only the sorting applies to them. If you'd rather have the data exactly as spark stores it, use `--no-normalize`.
+
+### Cache
+
+Downloads from the content storage service are kept on disk, so running several commands on the same report only downloads it once. They go in `~/Library/Caches/spark2json` on macOS, `%LOCALAPPDATA%\spark2json\Cache` on Windows and `~/.cache/spark2json` elsewhere (set `SPARK2JSON_CACHE_DIR` to change it). The server and library don't use the cache.
+
+## Using with AI agents
+
+The `outline` and `query` CLI commands are meant for tools and agents that will otherwise struggle to read the whole report at once: look around with `outline`, then fetch exactly what you need with `query --max-bytes`. A [skill file](skills/spark2json/SKILL.md) describes this workflow, the shape of the data and some recipes, and ships in the npm package. Agents should run this tool locally rather than fetching `?raw=1` URLs, which return the whole document and can't be queried.
 
 ## Exploring in the terminal
 
@@ -84,10 +93,10 @@ npx @lucko/spark2json serve --port 8080
 This starts a small HTTP server on port 3000 (or whatever you pass to `--port`) that fetches and decodes spark data on request:
 
 ```
-GET http://localhost:3000/<code>
-GET http://localhost:3000/<code>?full=1
-GET http://localhost:3000/<code>?full=1&normalize=0
-GET http://localhost:3000/<code>?path=$.metadata.platform
+GET http://localhost:3000/<id>
+GET http://localhost:3000/<id>?full=1
+GET http://localhost:3000/<id>?full=1&normalize=0
+GET http://localhost:3000/<id>?path=$.metadata.platform
 ```
 
 Without `full=1` you only get the metadata. Sampler data is [normalized](#sampler-data) unless you pass `normalize=0`. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.

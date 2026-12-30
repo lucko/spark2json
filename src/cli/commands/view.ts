@@ -1,4 +1,5 @@
-import { fail, readInput, type InputOptions } from "./input.js";
+import { fail, readInput, type InputOptions } from "../util/input.js";
+import { childPath, isContainer, preview, ROOT_PATH, size, summary } from "../util/tree.js";
 
 interface Row {
   key: string;
@@ -139,9 +140,7 @@ const MARKER = { expanded: "▾", collapsed: "▸", leaf: " " };
 const INDENT = "  ";
 const ELLIPSIS = "…";
 const CHROME_ROWS = 2;
-const PREVIEW_MAX_FIELDS = 3;
 const SIGTERM_EXIT_CODE = 143;
-const ROOT_PATH = "$";
 
 const KEY_PATTERN = new RegExp(`${ESC}\\[[0-9;]*[A-Za-z~]|${ESC}O.|[\\s\\S]`, "g");
 
@@ -160,8 +159,6 @@ const KEYS = {
 
 const FOOTER_HINTS = "↑↓ move  →← expand/collapse  enter toggle  g/G top/bottom  q quit";
 
-const isContainer = (value: unknown): value is object => typeof value === "object" && value !== null;
-
 function buildRows(root: unknown, expanded: Set<string>): Row[] {
   const rows: Row[] = [];
   const walk = (key: string, value: unknown, path: string, depth: number, inArray: boolean) => {
@@ -169,36 +166,12 @@ function buildRows(root: unknown, expanded: Set<string>): Row[] {
     if (isContainer(value) && expanded.has(path)) {
       const isArray = Array.isArray(value);
       for (const [k, v] of Object.entries(value)) {
-        walk(k, v, `${path}.${k}`, depth + 1, isArray);
+        walk(k, v, childPath(path, k, isArray), depth + 1, isArray);
       }
     }
   };
   walk(ROOT_PATH, root, ROOT_PATH, 0, false);
   return rows;
-}
-
-const size = (value: object) => (Array.isArray(value) ? value.length : Object.keys(value).length);
-
-function summary(value: object) {
-  const n = size(value).toLocaleString();
-  return Array.isArray(value) ? `[${n} ${n === "1" ? "item" : "items"}]` : `{${n} ${n === "1" ? "key" : "keys"}}`;
-}
-
-const isIdentifier = (key: string) =>
-  key
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[\s_-]+/)
-    .some((word) => word === "id" || word === "name");
-
-function preview(value: object) {
-  const fields: string[] = [];
-  for (const [k, v] of Object.entries(value)) {
-    if (!isIdentifier(k) || isContainer(v) || v === null || v === "") continue;
-    fields.push(`${k}=${typeof v === "string" ? JSON.stringify(v) : v}`);
-    if (fields.length === PREVIEW_MAX_FIELDS) break;
-  }
-  return fields.join(" ");
 }
 
 const styleOff = (style: string) =>

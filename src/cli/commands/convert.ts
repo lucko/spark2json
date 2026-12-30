@@ -1,4 +1,4 @@
-import { fail, readInput, type InputOptions } from "./input.js";
+import { fail, readInput, type InputOptions } from "../util/input.js";
 
 export async function convert(input: string, options: InputOptions & { pretty?: boolean }) {
   try {
