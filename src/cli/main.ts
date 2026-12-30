@@ -4,7 +4,7 @@ import type { HotspotsOptions } from "./commands/hotspots.js";
 import type { OutlineOptions } from "./commands/outline.js";
 import type { QueryOptions } from "./commands/query.js";
 import type { InputOptions } from "./util/input.js";
-import { VERSION } from "./util/version.js";
+import { VERSION } from "../version.js";
 
 const program = new Command()
   .name("spark2json")

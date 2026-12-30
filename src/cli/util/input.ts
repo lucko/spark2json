@@ -1,6 +1,7 @@
 import { cachedFetch } from "./cache.js";
 import { readRecent } from "./recent.js";
 import { fetchSpark, loadSchema, readSparkFile, type Schema, type SparkData } from "../../index.js";
+import { userAgent } from "../../version.js";
 
 const SPARK_ID = /^[\w-]+$/;
 const FETCH_TIMEOUT_MS = 120_000;
@@ -16,6 +17,8 @@ export interface InputOptions {
   schema?: string;
   /** Keep the report in memory for the next call, for long-running processes. */
   keepInMemory?: boolean;
+  /** Called from the MCP server, rather than the command line. */
+  mcp?: boolean;
 }
 
 /** The id at the end of a spark viewer link, so links work wherever an id does. Anything else is returned as is. */
@@ -69,6 +72,7 @@ async function readReport(id: string, options: InputOptions): Promise<SparkData>
     : fetchSpark(id, {
         ...parseOptions,
         baseUrl: process.env.BYTEBIN_URL,
+        headers: { "User-Agent": userAgent(options.mcp ? "mcp" : "cli") },
         fetch: options.cache === false ? undefined : cachedFetch(),
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });

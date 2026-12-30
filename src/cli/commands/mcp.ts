@@ -6,7 +6,7 @@ import { outlineText } from "./outline.js";
 import { queryText } from "./query.js";
 import { errorMessage, type InputOptions } from "../util/input.js";
 import { ROOT_PATH } from "../util/tree.js";
-import { VERSION } from "../util/version.js";
+import { VERSION } from "../../version.js";
 
 /**
  * Guidance sent to the client when it connects: how to use the tools and what the data means,
@@ -70,6 +70,7 @@ function createDataSource({ schema, allowLocalFileRead }: McpOptions): DataSourc
       metadataOnly,
       schema,
       keepInMemory: true,
+      mcp: true,
     }),
   };
 }

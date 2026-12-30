@@ -4,6 +4,7 @@ import path from "node:path";
 import { PbfReader } from "pbf";
 import { normalizeMetadata, normalizeSampler } from "./normalize.js";
 import { loadSchema, type Schema } from "./schema.js";
+import { userAgent } from "./version.js";
 
 /**
  * Decoded spark data.
@@ -54,7 +55,7 @@ export interface ParseOptions {
 export interface FetchOptions extends ParseOptions {
   /** Base URL of the content service instance. Default: `https://spark-usercontent.lucko.me/`. */
   baseUrl?: string;
-  /** Extra request headers, merged over the default `User-Agent: spark2json`. */
+  /** Extra request headers, merged over the default `User-Agent: spark2json/<version>`. */
   headers?: Record<string, string>;
   /** Custom `fetch` implementation. Default: the global `fetch`. */
   fetch?: typeof fetch;
@@ -85,7 +86,7 @@ const FILE_EXTENSIONS: Record<string, string> = {
 export async function fetchSpark(id: string, options: FetchOptions = {}): Promise<SparkData> {
   const doFetch = options.fetch ?? fetch;
   const res = await doFetch((options.baseUrl ?? "https://spark-usercontent.lucko.me/").replace(/\/?$/, "/") + id, {
-    headers: { "User-Agent": "spark2json", ...options.headers },
+    headers: { "User-Agent": userAgent(), ...options.headers },
     signal: options.signal,
   });
   if (!res.ok) {

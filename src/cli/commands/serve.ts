@@ -3,6 +3,7 @@ import cors from "cors";
 import morgan from "morgan";
 import { JSONPath } from "jsonpath-plus";
 import { fetchSpark, loadSchema, SparkError } from "../../index.js";
+import { userAgent } from "../../version.js";
 
 const CACHE_CONTROL = "public, max-age=604800, immutable";
 const SPARK_ID = /^[\w-]+$/;
@@ -25,12 +26,10 @@ export async function serve(options: { port: number; schema?: string }) {
       res.status(400).send("invalid id");
       return;
     }
-    let headers: Record<string, string> = {};
+    const headers: Record<string, string> = { "User-Agent": userAgent("server") };
     if (process.env.BYTEBIN_API_KEY) {
-      headers = {
-        "Bytebin-Api-Key": process.env.BYTEBIN_API_KEY,
-        "Bytebin-Forwarded-For": req.ip ?? "",
-      };
+      headers["Bytebin-Api-Key"] = process.env.BYTEBIN_API_KEY;
+      headers["Bytebin-Forwarded-For"] = req.ip ?? "";
     }
 
     const full = ["", "1", "true"].includes(req.query.full as string);
