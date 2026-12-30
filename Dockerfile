@@ -1,25 +1,25 @@
-FROM node:lts as build
+FROM node:24-alpine AS build
 WORKDIR /app
 
-# get dependencies
-COPY package.json yarn.lock ./
+COPY package.json yarn.lock tsconfig.json ./
 RUN yarn install --frozen-lockfile
 
-# copy src
-COPY src/ ./
+COPY src/ ./src/
+RUN yarn build && yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline
 
 
 
-FROM alpine
-
-RUN apk add nodejs --no-cache
+FROM node:24-alpine
 
 RUN addgroup -S app && adduser -S -G app app
 USER app
 WORKDIR /app
 
-COPY --from=build /app /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 
 ENV NODE_ENV=production
-CMD ["node", "httpserver.js"]
+ENTRYPOINT ["node", "dist/cli/main.js"]
+CMD ["serve"]
 EXPOSE 3000/tcp
