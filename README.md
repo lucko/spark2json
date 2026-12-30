@@ -88,13 +88,11 @@ The path to the selected value is shown at the top, which is handy if you want t
 
 ### Search and summarise
 
-These are for finding things in a report without reading all of it:
+These commands are for finding things in a report without reading all of it. They have been tailored for the needs of AI agents rather than humans. Humans should use the spark web viewer! :P
 
 - `outline` gives a short, bounded overview of the data. `--descend children` follows the heaviest call path in one go, and `--omit` hides noisy keys.
 - `query` fetches exactly what you need with a JSONPath expression. `--fields` keeps only some keys, and `--match` finds objects by a key's value, for example every frame in one package.
 - `hotspots` ranks the methods, classes, packages or sources (usually plugins or mods) that take the most time, by self time or total time. `--group-by source` gives totals per source, `--contains` narrows it to groups whose name contains some text (any case), `--callers` shows the call chains leading into each group, and `--path` ranks within one branch. On heap summaries it ranks types or packages by size.
-
-`outline` and `hotspots` cut off very long output and say so.
 
 ## AI agents
 
@@ -121,7 +119,7 @@ Tools only accept spark ids unless you add `--allow-files`, which lets them read
 
 ### Skill file
 
-If you'd rather not run an MCP server, a [skill file](skills/spark2json/SKILL.md) teaches an agent the same workflow using the CLI. It ships in the npm package.
+If you'd rather not run an MCP server, the [skill file](skills/spark2json/SKILL.md) teaches an agent the same workflow using the CLI. It ships in the npm package.
 
 ## HTTP server
 
@@ -141,15 +139,9 @@ GET http://localhost:3000/<id>?path=$.metadata.platform
 
 Without `full=1` you only get the metadata. Sampler data is [normalized](#normalization) unless you pass `normalize=0`. Unlike the CLI, the server leaves encoded values in the metadata as spark stores them. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.
 
-If you're using the official spark viewer website, you don't need to run anything yourself. Add `?raw=1` to any report URL to get its metadata, plus `&full=true` for everything or `&path=` for one part (see [spark's docs](https://spark.lucko.me/docs/misc/Raw-spark-data)):
-
-```
-GET https://spark.lucko.me/abcdef?raw=1
-```
-
 ### Docker
 
-An image is published to the GitHub container registry. By default it runs the server:
+An image is published to GitHub Container Registry. By default it runs the server:
 
 ```
 docker run -p 3000:3000 ghcr.io/lucko/spark2json
