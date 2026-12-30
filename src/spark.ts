@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { STATUS_CODES } from "node:http";
 import path from "node:path";
 import Pbf from "pbf";
+import { normalizeSampler } from "./normalize.js";
 import { loadSchema, type Schema } from "./schema.js";
 
 /**
@@ -32,6 +33,11 @@ export interface ParseOptions {
   metadataOnly?: boolean;
   /** Schema to decode with. Default: the schema from {@link loadSchema}. */
   schema?: Schema;
+  /**
+   * Unflatten sampler stack traces into a nested tree, sum `times` into `time`, and sort
+   * `children` by time. See {@link normalizeSampler}. Default: `true`.
+   */
+  normalize?: boolean;
 }
 
 export interface FetchOptions extends ParseOptions {
@@ -101,11 +107,13 @@ export async function parseSpark(
   const pbf = new Pbf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
 
   switch (options.contentType) {
-    case CONTENT_TYPES.sampler:
-      return {
-        type: "sampler",
+    case CONTENT_TYPES.sampler: {
+      const data = {
+        type: "sampler" as const,
         ...(full ? schema.SamplerData : schema.SamplerDataLite).read(pbf),
       };
+      return options.normalize === false ? data : normalizeSampler(data);
+    }
     case CONTENT_TYPES.heap:
       return {
         type: "heap",

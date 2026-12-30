@@ -32,6 +32,7 @@ If you'd rather not use `npx` every time, `npm install -g @lucko/spark2json` giv
 | ----------------- | -------------------------------------------------------------------- |
 | `-f, --file`      | Treat the input as a file path instead of a spark code               |
 | `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)  |
+| `--no-normalize`  | Leave sampler data as spark stores it, see [below](#sampler-data)    |
 | `--pretty`        | Indent the output so it's readable                                   |
 | `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema) |
 
@@ -41,6 +42,16 @@ npx @lucko/spark2json abcdef | jq '.metadata.platform'
 ```
 
 Profiles can get big. A long sampler profile can easily be over 100MB of JSON, which is a lot to scroll through or process.
+
+### Sampler data
+
+To keep sampler profiles safe to encode, spark stores each thread's stack frames as one long flat list, with `childrenRefs` pointing at the index of each frame's children. That's awkward to work with, so by default spark2json tidies it up for you:
+
+- every `children` array holds the actual child frames, and `childrenRefs` is removed
+- `time` is filled in as the total of the per-window `times`
+- every `children` array is sorted by `time`, longest first
+
+Older profiles are already nested, so only the sorting applies to them. If you'd rather have the data exactly as spark stores it, use `--no-normalize`.
 
 ## Exploring in the terminal
 
@@ -75,10 +86,11 @@ This starts a small HTTP server on port 3000 (or whatever you pass to `--port`) 
 ```
 GET http://localhost:3000/<code>
 GET http://localhost:3000/<code>?full=1
+GET http://localhost:3000/<code>?full=1&normalize=0
 GET http://localhost:3000/<code>?path=$.metadata.platform
 ```
 
-Without `full=1` you only get the metadata. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.
+Without `full=1` you only get the metadata. Sampler data is [normalized](#sampler-data) unless you pass `normalize=0`. The `path` parameter takes a [JSONPath](https://github.com/JSONPath-Plus/JSONPath) expression if you only want part of the result.
 
 If you're using the official spark viewer website, you don't need to run anything yourself. Add `?raw=1` to any report URL:
 
@@ -119,10 +131,13 @@ That's all you need for something like a Discord bot: give it the id from a spar
 ```ts
 const data = await fetchSpark("abcdef", {
   metadataOnly: true, // skip the bulky parts
+  normalize: false, // keep sampler data in spark's flat format
   signal: AbortSignal.timeout(5000), // give up after 5 seconds
   headers: { "User-Agent": "my-bot" },
 });
 ```
+
+If you turn normalizing off, you can still apply it later with `normalizeSampler(data)`, which changes the data in place.
 
 If something goes wrong, a `SparkError` is thrown. HTTP failures carry the status code in `error.status`.
 
