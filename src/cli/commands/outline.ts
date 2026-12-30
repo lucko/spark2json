@@ -39,7 +39,7 @@ export async function outline(input: string, path: string = ROOT_PATH, options: 
         lines.push(`${indent}${childP} ${describe(child, isArray)}`.trimEnd());
         walk(child, childP, depth - 1, 0, indent + "  ");
       }
-      
+
       const next = offset + options.limit;
       if (entries.length > next) {
         lines.push(`${indent}… ${entries.length - next} more (outline ${valuePath} --offset ${next})`);

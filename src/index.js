@@ -7,11 +7,9 @@ import fs from "fs";
 // Loads, parses and compiles the spark protobuf schema.
 export async function loadSchema(readLocal = false) {
   if (readLocal) {
-    return compile(schema.parse(fs.readFileSync('spark.proto')));
+    return compile(schema.parse(fs.readFileSync("spark.proto")));
   }
-  const protoReq = await fetch(
-    "https://raw.githubusercontent.com/lucko/spark-viewer/master/proto/spark.proto"
-  );
+  const protoReq = await fetch("https://raw.githubusercontent.com/lucko/spark-viewer/master/proto/spark.proto");
   return compile(schema.parse(await protoReq.text()));
 }
 
@@ -20,11 +18,11 @@ export function parseSparkBuffer(buffer, schema, full, typeHeader) {
   const { SamplerData, HeapData, SamplerDataLite, HeapDataLite, HealthDataLite } = schema;
   const pbf = new Pbf(new Uint8Array(buffer));
   if (typeHeader === "application/x-spark-sampler") {
-    return { type: "sampler", ... (full ? SamplerData : SamplerDataLite).read(pbf) };
+    return { type: "sampler", ...(full ? SamplerData : SamplerDataLite).read(pbf) };
   } else if (typeHeader === "application/x-spark-heap") {
-    return { type: "heap", ... (full ? HeapData : HeapDataLite).read(pbf) };
+    return { type: "heap", ...(full ? HeapData : HeapDataLite).read(pbf) };
   } else if (typeHeader === "application/x-spark-health") {
-    return { type: "health", ... HealthDataLite.read(pbf) };
+    return { type: "health", ...HealthDataLite.read(pbf) };
   } else {
     return null;
   }

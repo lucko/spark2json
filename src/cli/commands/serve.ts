@@ -34,6 +34,7 @@ export async function serve(options: { port: number; schema?: string }) {
         baseUrl: process.env.BYTEBIN_URL,
         metadataOnly: !full,
         normalize: req.query.normalize !== "0",
+        normalizeMetadata: false,
       });
     } catch (err) {
       if (err instanceof SparkError) {

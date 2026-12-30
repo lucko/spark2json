@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { STATUS_CODES } from "node:http";
 import path from "node:path";
 import Pbf from "pbf";
-import { normalizeSampler } from "./normalize.js";
+import { normalizeMetadata, normalizeSampler } from "./normalize.js";
 import { loadSchema, type Schema } from "./schema.js";
 
 /**
@@ -34,10 +34,21 @@ export interface ParseOptions {
   /** Schema to decode with. Default: the schema from {@link loadSchema}. */
   schema?: Schema;
   /**
-   * Unflatten sampler stack traces into a nested tree, sum `times` into `time`, and sort
-   * `children` by time. See {@link normalizeSampler}. Default: `true`.
+   * Normalize the decoded data into a friendlier shape. Set to `false` to get the data
+   * exactly as decoded, which also disables `normalizeMetadata`. Default: `true`.
+   *
+   * For sampler data this unflattens stack traces into a nested tree, sums `times` into
+   * `time`, and sorts `children` by time (see {@link normalizeSampler}). It also applies
+   * metadata normalization, unless `normalizeMetadata` is `false`.
    */
   normalize?: boolean;
+  /**
+   * Set to `false` to skip metadata normalization while keeping the rest of `normalize`,
+   * e.g. to leave the JSON-encoded values of `metadata.serverConfigurations` as strings
+   * (see {@link normalizeMetadata}). Has no effect when `normalize` is `false`.
+   * Default: `true`.
+   */
+  normalizeMetadata?: boolean;
 }
 
 export interface FetchOptions extends ParseOptions {
@@ -106,24 +117,38 @@ export async function parseSpark(
   const full = !options.metadataOnly;
   const pbf = new Pbf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
 
+  let data: SparkData;
   switch (options.contentType) {
-    case CONTENT_TYPES.sampler: {
-      const data = {
-        type: "sampler" as const,
+    case CONTENT_TYPES.sampler:
+      data = {
+        type: "sampler",
         ...(full ? schema.SamplerData : schema.SamplerDataLite).read(pbf),
       };
-      return options.normalize === false ? data : normalizeSampler(data);
-    }
+      break;
     case CONTENT_TYPES.heap:
-      return {
+      data = {
         type: "heap",
         ...(full ? schema.HeapData : schema.HeapDataLite).read(pbf),
       };
+      break;
     case CONTENT_TYPES.health:
-      return { type: "health", ...schema.HealthDataLite.read(pbf) };
+      data = { type: "health", ...schema.HealthDataLite.read(pbf) };
+      break;
     default:
       throw new SparkError(`unknown content type: ${options.contentType}`);
   }
+
+  if (options.normalize === false) {
+    return data;
+  }
+
+  normalizeSampler(data);
+
+  if (options.normalizeMetadata !== false) {
+    normalizeMetadata(data);
+  }
+
+  return data;
 }
 
 /**

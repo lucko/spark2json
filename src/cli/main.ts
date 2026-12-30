@@ -19,9 +19,7 @@ const withInput = (command: Command) =>
     .option("--no-cache", "always download from the server instead of using the local cache");
 
 withInput(program.command("convert", { isDefault: true }))
-  .description(
-    "convert everything to JSON & output it (can be very large, see query and outline)",
-  )
+  .description("convert everything to JSON & output it (can be very large, see query and outline)")
   .option("--pretty", "pretty-print the JSON output")
   .action(async (input: string, options: InputOptions & { pretty?: boolean }) => {
     const { convert } = await import("./commands/convert.js");

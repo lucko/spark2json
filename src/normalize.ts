@@ -64,3 +64,25 @@ export function normalizeSampler(data: SparkData): SparkData {
 
   return data;
 }
+
+/**
+ * Tidies up metadata, in place, for any type of spark data.
+ *
+ * - Parses the JSON-encoded values of `metadata.serverConfigurations`. Values that
+ *   aren't valid JSON are left as strings.
+ */
+export function normalizeMetadata(data: SparkData): SparkData {
+  const configs = (data.metadata as { serverConfigurations?: Record<string, unknown> } | undefined)
+    ?.serverConfigurations;
+  if (configs && typeof configs === "object") {
+    for (const [name, value] of Object.entries(configs)) {
+      if (typeof value !== "string") continue;
+      try {
+        configs[name] = JSON.parse(value);
+      } catch {
+        // not JSON; keep the raw string
+      }
+    }
+  }
+  return data;
+}

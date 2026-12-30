@@ -33,7 +33,7 @@ If you'd rather not use `npx` every time, `npm install -g @lucko/spark2json` giv
 | `-f, --file`      | Treat the input as a file path instead of a spark id                 |
 | `--metadata-only` | Leave out the bulk of the data (thread samples, heap entries, etc.)  |
 | `--no-normalize`  | Leave sampler data as spark stores it, see [below](#sampler-data)    |
-| `--no-cache`      | Always download from the server, see [Cache](#cache)                    |
+| `--no-cache`      | Always download from the server, see [Cache](#cache)                 |
 | `--pretty`        | Indent the output so it's readable                                   |
 | `--schema <src>`  | Use a different protobuf schema (file or URL), see [Schema](#schema) |
 
