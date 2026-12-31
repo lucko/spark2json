@@ -1,6 +1,6 @@
 # spark2json [![npm](https://img.shields.io/npm/v/@lucko/spark2json)](https://www.npmjs.com/package/@lucko/spark2json)
 
-A tool and library for converting [spark](https://spark.lucko.me) profiler, heap and health data into JSON.
+A command-line tool, library and MCP server for converting [spark](https://spark.lucko.me) profiler, heap and health data into JSON.
 
 spark's [raw data](https://spark.lucko.me/docs/misc/Raw-spark-data) is a compact binary (protobuf) format, so you need to decode it before it can be read. This tool does that! Point it at a spark URL or a file on disk and you can print the JSON, browse it in your terminal, serve it over HTTP, or use it from your own code :)
 

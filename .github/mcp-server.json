@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lucko/spark2json",
+  "title": "spark2json",
+  "description": "Investigate Minecraft client/server performance with spark profiler, heap and health data.",
+  "repository": {
+    "url": "https://github.com/lucko/spark2json",
+    "source": "github"
+  },
+  "version": "1.2.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@lucko/spark2json",
+      "version": "1.2.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

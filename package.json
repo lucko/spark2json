@@ -1,12 +1,15 @@
 {
   "name": "@lucko/spark2json",
   "version": "1.2.1",
-  "description": "Convert raw spark data to JSON",
+  "mcpName": "io.github.lucko/spark2json",
+  "description": "A command-line tool, library and MCP server for converting spark profiler, heap and health data into JSON.",
   "keywords": [
     "spark",
     "minecraft",
     "profiler",
-    "json"
+    "json",
+    "mcp",
+    "mcp-server"
   ],
   "author": "lucko",
   "license": "MIT",
