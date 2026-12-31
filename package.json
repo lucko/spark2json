@@ -1,6 +1,6 @@
 {
   "name": "@lucko/spark2json",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "mcpName": "io.github.lucko/spark2json",
   "description": "A command-line tool, library and MCP server for converting spark profiler, heap and health data into JSON.",
   "keywords": [
