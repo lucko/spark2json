@@ -7,17 +7,18 @@ interface Node {
   childrenRefs?: number[];
 }
 
+interface MetricSeries {
+  startTimestampMs?: number;
+  timestampDeltasMs?: number[];
+  timestampsMs?: number[];
+}
+
 /**
- * Turns sampler data into the nested tree it represents, in place.
- *
- * Newer spark versions store every stack trace node of a thread in one flat array
- * (`thread.children`) and link them with `childrenRefs` indexes. This replaces each
- * `children` array with the real child nodes and removes `childrenRefs`. It then sets
- * `time` to the sum of `times` where per-window times exist, and sorts every `children`
- * array by `time`, longest first.
- *
- * Does nothing for data that isn't sampler data. Threads in the older, already nested
- * format are not unflattened.
+ * Performs in-place normalization of spark sampler data.
+ * 
+ * - unflatten children references
+ * - calculate total times for each node
+ * - sort children by time
  */
 export function normalizeSampler(data: SparkData): SparkData {
   if (data.type !== "sampler" || !Array.isArray(data.threads)) {
@@ -25,8 +26,26 @@ export function normalizeSampler(data: SparkData): SparkData {
   }
 
   const threads = data.threads as Node[];
+  unflattenChildrenRefs(threads);
+  const nodes = getAllNodes(threads);
+  calculateTotalTime(nodes);
+  sortChildrenByTime(nodes);
+  return data;
+}
 
-  // unflatten each thread's children based on childrenRefs.
+/**
+ * Performs in-place normalization of spark sampler/heap/health metadata.
+ * 
+ * - decode metric timestamps (replace delta with absolute timestamp)
+ * - decode server configurations (parse JSON-encoded values)
+ */
+export function normalizeMetadata(data: SparkData): SparkData {
+  decodeMetricTimestamps(data);
+  decodeServerConfigurations(data);
+  return data;
+}
+
+function unflattenChildrenRefs(threads: Node[]) {
   for (const thread of threads) {
     if (!thread.childrenRefs?.length) {
       continue;
@@ -41,12 +60,22 @@ export function normalizeSampler(data: SparkData): SparkData {
       link(node);
     }
   }
+}
 
-  // calculate total time for each node
+function getAllNodes(threads: Node[]): Node[] {
   const nodes: Node[] = [];
   const pending = [...threads];
   for (let node = pending.pop(); node; node = pending.pop()) {
     nodes.push(node);
+    for (const child of node.children) {
+      pending.push(child);
+    }
+  }
+  return nodes;
+}
+
+function calculateTotalTime(nodes: Node[]) {
+  for (const node of nodes) {
     if (node.times.length) {
       let total = 0;
       for (const time of node.times) {
@@ -54,23 +83,13 @@ export function normalizeSampler(data: SparkData): SparkData {
       }
       node.time = total;
     }
-    for (const child of node.children) {
-      pending.push(child);
-    }
   }
+}
 
-  // sort children of each node by total time, longest first
+function sortChildrenByTime(nodes: Node[]) {
   for (const node of nodes) {
     node.children.sort((a, b) => b.time - a.time);
   }
-
-  return data;
-}
-
-interface MetricSeries {
-  startTimestampMs?: number;
-  timestampDeltasMs?: number[];
-  timestampsMs?: number[];
 }
 
 function decodeMetricTimestamps(data: SparkData) {
@@ -86,17 +105,7 @@ function decodeMetricTimestamps(data: SparkData) {
   }
 }
 
-/**
- * Tidies up metadata, in place, for any type of spark data.
- *
- * - Parses the JSON-encoded values of `metadata.serverConfigurations`. Values that
- *   aren't valid JSON are left as strings.
- * - Turns the delta-encoded times of each `metadata.metrics` series into `timestampsMs`,
- *   one epoch time per value.
- */
-export function normalizeMetadata(data: SparkData): SparkData {
-  decodeMetricTimestamps(data);
-
+function decodeServerConfigurations(data: SparkData) {
   const configs = (data.metadata as { serverConfigurations?: Record<string, unknown> } | undefined)
     ?.serverConfigurations;
   if (configs && typeof configs === "object") {
@@ -107,9 +116,8 @@ export function normalizeMetadata(data: SparkData): SparkData {
       try {
         configs[name] = JSON.parse(value);
       } catch {
-        // not JSON; keep the raw string
+        // keep the raw string
       }
     }
   }
-  return data;
 }
